@@ -1,9 +1,10 @@
+import re
 import discord
 from discord.ext import commands
 
 
 class ThreadTools(commands.Cog):
-    """Ticket classification and conversation tools."""
+    """Ticket classification and manual thread summaries."""
 
     CATEGORIES = {
         "Partnerships": [
@@ -38,7 +39,7 @@ class ThreadTools(commands.Cog):
         for category, keywords in self.CATEGORIES.items():
             matches = [
                 word for word in keywords
-                if word in content
+                if re.search(r"\b" + re.escape(word) + r"\b", content)
             ]
             results[category] = matches
 
@@ -76,7 +77,47 @@ class ThreadTools(commands.Cog):
             inline=True
         )
 
-        embed.set_footer(text="Thread Tools")
+        await ctx.send(embed=embed)
+
+    @commands.command(name="summary")
+    async def summary(self, ctx):
+        messages = []
+
+        async for message in ctx.channel.history(
+            limit=100,
+            oldest_first=True
+        ):
+            if message.author.bot:
+                continue
+
+            content = message.content.strip()
+
+            if content:
+                messages.append(
+                    f"{message.author.display_name}: {content}"
+                )
+
+        if not messages:
+            await ctx.send("There are no messages available to summarize.")
+            return
+
+        transcript = "\n".join(messages)
+
+        if len(transcript) > 3500:
+            transcript = transcript[-3500:]
+
+        embed = discord.Embed(
+            title="Thread Summary",
+            description=(
+                "Here is the conversation transcript for staff review:\n\n"
+                + transcript[:4000]
+            ),
+            color=discord.Color.blurple()
+        )
+
+        embed.set_footer(
+            text=f"Based on {len(messages)} messages"
+        )
 
         await ctx.send(embed=embed)
 
